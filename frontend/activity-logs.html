@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Activity Logs — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Activity Logs</h2>
+          <p class="page-subtitle">Complete history of administrative actions</p>
+        </div>
+      </div>
+
+      <div class="alert alert-info mb-24">
+        Because admins share login credentials, the system logs actions but cannot reliably identify which individual performed them.
+      </div>
+
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Action</th>
+                <th>Entity</th>
+                <th>Details</th>
+                <th>Date & Time</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody">
+              <tr><td colspan="5"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Activity Logs', 'activity-logs.html');
+
+async function loadLogs() {
+  const tbody = document.getElementById('logs-tbody');
+  try {
+    const res = await API.get('/activity-logs');
+    const logs = res.data;
+    if (!logs.length) {
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state" style="padding:40px"><div class="empty-state-title">No activity logs yet</div></div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = logs.map((l, i) => `
+      <tr>
+        <td class="text-muted text-sm">${i+1}</td>
+        <td class="font-semibold">${esc(l.action)}</td>
+        <td>${l.entityType ? `<span class="badge badge-gold text-xs">${esc(l.entityType)}${l.entityId ? ' #'+l.entityId : ''}</span>` : '—'}</td>
+        <td class="text-muted text-sm">${esc(l.details || '—')}</td>
+        <td class="text-secondary text-sm">${formatDateTime(l.performedAt)}</td>
+      </tr>
+    `).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="alert alert-error" style="margin:16px">${esc(e.message)}</div></td></tr>`;
+  }
+}
+
+loadLogs();
+</script>
+</body>
+</html>
+

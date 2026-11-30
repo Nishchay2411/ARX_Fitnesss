@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Renewals — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Membership Renewals</h2>
+          <p class="page-subtitle">Members expiring soon and due for renewal</p>
+        </div>
+      </div>
+
+      <div class="two-col mb-24">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">⏰ Expiring Soon (7 Days)</span>
+            <span class="badge badge-expiring" id="expiring-count">0</span>
+          </div>
+          <div id="expiring-list">
+            <div class="empty-state" style="padding:30px"><div class="spinner"></div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">❌ Recently Expired</span>
+            <span class="badge badge-expired" id="expired-count">0</span>
+          </div>
+          <div id="expired-list">
+            <div class="empty-state" style="padding:30px"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Renewals', 'renewals.html');
+
+async function loadExpiring() {
+  try {
+    const res = await API.get('/members/status/expiring-soon');
+    const list = document.getElementById('expiring-list');
+    document.getElementById('expiring-count').textContent = res.data.length;
+    if (!res.data.length) {
+      list.innerHTML = '<div class="empty-state" style="padding:30px"><div class="empty-state-icon">✅</div><div class="empty-state-title">None expiring soon</div></div>';
+      return;
+    }
+    list.innerHTML = res.data.map(m => `
+      <div class="d-flex align-center gap-12" style="padding:12px 0;border-bottom:1px solid var(--border-primary)">
+        <div class="member-avatar" style="width:40px;height:40px;font-size:1rem">${esc(m.memberName.charAt(0))}</div>
+        <div style="flex:1">
+          <a class="member-link font-semibold" href="member-profile.html?id=${m.memberId}">${esc(m.memberName)}</a>
+          <div class="text-xs text-muted">📱 ${esc(m.memberMobile)}</div>
+          <div class="text-xs text-warning">Expires: ${formatDate(m.expiryDate)}</div>
+        </div>
+        <a href="member-profile.html?id=${m.memberId}" class="btn btn-primary btn-sm">Renew</a>
+      </div>
+    `).join('');
+  } catch (e) { document.getElementById('expiring-list').innerHTML = '<div class="alert alert-error" style="margin:12px">'+e.message+'</div>'; }
+}
+
+async function loadExpired() {
+  try {
+    const res = await API.get('/members/status/expired');
+    const list = document.getElementById('expired-list');
+    const sliced = res.data.slice(0, 20);
+    document.getElementById('expired-count').textContent = res.data.length;
+    if (!sliced.length) {
+      list.innerHTML = '<div class="empty-state" style="padding:30px"><div class="empty-state-title">No expired memberships</div></div>';
+      return;
+    }
+    list.innerHTML = sliced.map(m => `
+      <div class="d-flex align-center gap-12" style="padding:12px 0;border-bottom:1px solid var(--border-primary)">
+        <div class="member-avatar" style="width:40px;height:40px;font-size:1rem;background:var(--danger-bg);border-color:var(--danger);color:var(--danger)">${esc(m.memberName.charAt(0))}</div>
+        <div style="flex:1">
+          <a class="member-link font-semibold" href="member-profile.html?id=${m.memberId}">${esc(m.memberName)}</a>
+          <div class="text-xs text-muted">📱 ${esc(m.memberMobile)}</div>
+          <div class="text-xs text-danger">Expired: ${formatDate(m.expiryDate)}</div>
+        </div>
+        <a href="member-profile.html?id=${m.memberId}" class="btn btn-secondary btn-sm">Renew</a>
+      </div>
+    `).join('') + (res.data.length > 20 ? `<div class="text-muted text-sm" style="padding:12px 0">+${res.data.length-20} more — <a href="members.html?status=expired">View all expired</a></div>` : '');
+  } catch (e) { document.getElementById('expired-list').innerHTML = '<div class="alert alert-error" style="margin:12px">'+e.message+'</div>'; }
+}
+
+loadExpiring(); loadExpired();
+</script>
+</body>
+</html>
+

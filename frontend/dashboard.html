@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+
+    <main class="page-content">
+      <!-- Greeting -->
+      <div class="mb-24">
+        <h1 style="font-size:1.6rem;font-weight:800">Welcome Back, Admin 👋</h1>
+        <p class="text-muted text-sm" id="dashboard-date"></p>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="quick-actions mb-24">
+        <a href="add-member.html" class="quick-action-btn">
+          <span class="quick-action-icon">➕</span>
+          <span class="quick-action-label">Add Member</span>
+        </a>
+        <a href="payments.html" class="quick-action-btn">
+          <span class="quick-action-icon">💳</span>
+          <span class="quick-action-label">Record Payment</span>
+        </a>
+        <a href="expenses.html?action=add" class="quick-action-btn">
+          <span class="quick-action-icon">📊</span>
+          <span class="quick-action-label">Add Expense</span>
+        </a>
+        <a href="members.html" class="quick-action-btn">
+          <span class="quick-action-icon">👥</span>
+          <span class="quick-action-label">View Members</span>
+        </a>
+      </div>
+
+      <!-- Financial Stats -->
+      <h3 class="mb-16" style="color:var(--text-muted);font-size:0.75rem;letter-spacing:1px;text-transform:uppercase">Financial Overview</h3>
+      <div class="stats-grid mb-24" id="financial-stats">
+        <div class="stat-card"><div class="stat-label">Today's Revenue</div><div class="stat-value gold" id="stat-today-rev">—</div><div class="stat-icon">₹</div></div>
+        <div class="stat-card"><div class="stat-label">Monthly Revenue</div><div class="stat-value gold" id="stat-month-rev">—</div><div class="stat-icon">📅</div></div>
+        <div class="stat-card"><div class="stat-label">Yearly Revenue</div><div class="stat-value gold" id="stat-year-rev">—</div><div class="stat-icon">📆</div></div>
+        <div class="stat-card"><div class="stat-label">Monthly Expenses</div><div class="stat-value danger" id="stat-month-exp">—</div><div class="stat-icon">📉</div></div>
+        <div class="stat-card"><div class="stat-label">Today's Profit</div><div class="stat-value success" id="stat-today-profit">—</div><div class="stat-icon">↑</div></div>
+        <div class="stat-card"><div class="stat-label">Monthly Profit</div><div class="stat-value success" id="stat-month-profit">—</div><div class="stat-icon">📈</div></div>
+        <div class="stat-card"><div class="stat-label">Yearly Profit</div><div class="stat-value success" id="stat-year-profit">—</div><div class="stat-icon">🏆</div></div>
+      </div>
+
+      <!-- Membership Stats -->
+      <h3 class="mb-16" style="color:var(--text-muted);font-size:0.75rem;letter-spacing:1px;text-transform:uppercase">Membership Overview</h3>
+      <div class="stats-grid mb-24">
+        <div class="stat-card"><div class="stat-label">Active Members</div><div class="stat-value success" id="stat-active">—</div><div class="stat-icon">✓</div></div>
+        <div class="stat-card"><div class="stat-label">Expiring Soon</div><div class="stat-value warning" id="stat-expiring">—</div><div class="stat-icon">⏰</div></div>
+        <div class="stat-card"><div class="stat-label">Expired</div><div class="stat-value danger" id="stat-expired">—</div><div class="stat-icon">✕</div></div>
+        <div class="stat-card"><div class="stat-label">Frozen</div><div class="stat-value" style="color:var(--frozen)" id="stat-frozen">—</div><div class="stat-icon">❄</div></div>
+        <div class="stat-card"><div class="stat-label">Cancelled</div><div class="stat-value text-muted" id="stat-cancelled">—</div><div class="stat-icon">🚫</div></div>
+      </div>
+
+      <!-- Charts -->
+      <div class="two-col mb-24">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Monthly Revenue & Expenses</span>
+            <select id="chart-year" class="form-control" style="width:100px;padding:6px 10px;font-size:0.8rem"></select>
+          </div>
+          <div class="chart-container" style="height:280px">
+            <canvas id="revenue-chart"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Monthly Profit</span>
+          </div>
+          <div class="chart-container" style="height:280px">
+            <canvas id="profit-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Membership donut -->
+      <div class="two-col">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Membership Status</span>
+          </div>
+          <div class="chart-container" style="height:260px;display:flex;align-items:center;justify-content:center">
+            <canvas id="membership-chart" style="max-height:240px;max-width:240px"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Expiring Soon (7 Days)</span>
+            <a href="members.html?status=expiring" class="btn btn-secondary btn-sm">View All</a>
+          </div>
+          <div id="expiring-list">
+            <div class="empty-state" style="padding:30px">
+              <div class="empty-state-icon">⏰</div>
+              <div class="empty-state-title">Loading...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Dashboard', 'dashboard.html');
+
+// Date display
+document.getElementById('dashboard-date').textContent =
+  new Date().toLocaleDateString('en-IN', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+let revenueChart, profitChart, membershipChart;
+
+// Year selector
+const yearSel = document.getElementById('chart-year');
+const currentYear = new Date().getFullYear();
+for (let y = currentYear; y >= currentYear - 3; y--) {
+  const opt = document.createElement('option');
+  opt.value = y; opt.textContent = y;
+  yearSel.appendChild(opt);
+}
+yearSel.addEventListener('change', () => loadChartData(+yearSel.value));
+
+async function loadDashboard() {
+  try {
+    const res = await API.get('/finance/stats');
+    const s = res.data;
+    document.getElementById('stat-today-rev').textContent    = formatCurrency(s.todayRevenue);
+    document.getElementById('stat-month-rev').textContent    = formatCurrency(s.monthRevenue);
+    document.getElementById('stat-year-rev').textContent     = formatCurrency(s.yearRevenue);
+    document.getElementById('stat-month-exp').textContent    = formatCurrency(s.monthExpenses);
+    document.getElementById('stat-today-profit').textContent = formatCurrency(s.todayProfit);
+    document.getElementById('stat-month-profit').textContent = formatCurrency(s.monthProfit);
+    document.getElementById('stat-year-profit').textContent  = formatCurrency(s.yearProfit);
+    document.getElementById('stat-active').textContent    = s.totalActiveMembers;
+    document.getElementById('stat-expiring').textContent  = s.expiringSoonMembers;
+    document.getElementById('stat-expired').textContent   = s.expiredMembers;
+    document.getElementById('stat-frozen').textContent    = s.frozenMembers;
+    document.getElementById('stat-cancelled').textContent = s.cancelledMembers;
+
+    // Update membership donut
+    if (membershipChart) membershipChart.destroy();
+    membershipChart = new Chart(document.getElementById('membership-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Active', 'Expiring Soon', 'Expired', 'Frozen', 'Cancelled'],
+        datasets: [{
+          data: [s.activeOnlyMembers, s.expiringSoonMembers, s.expiredMembers, s.frozenMembers, s.cancelledMembers],
+          backgroundColor: ['#22C55E','#F59E0B','#EF4444','#8B5CF6','#555'],
+          borderColor: 'var(--bg-card)',
+          borderWidth: 3,
+          hoverOffset: 8
+        }]
+      },
+      options: {
+        cutout: '65%',
+        plugins: { legend: { labels: { color: '#a0a0a0', font: { size: 12 } } } }
+      }
+    });
+  } catch (e) {
+    Toast.error('Could not load dashboard stats: ' + e.message);
+  }
+}
+
+async function loadChartData(year) {
+  try {
+    const res = await API.get('/finance/chart/' + year);
+    const data = res.data;
+    const labels = data.map(d => d.monthName);
+    const revenues = data.map(d => +d.revenue);
+    const expenses = data.map(d => +d.expenses);
+    const profits  = data.map(d => +d.profit);
+
+    const chartDefaults = {
+      borderRadius: 4,
+      borderSkipped: false,
+    };
+
+    if (revenueChart) revenueChart.destroy();
+    revenueChart = new Chart(document.getElementById('revenue-chart'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Revenue', data: revenues, backgroundColor: 'rgba(201,160,44,0.8)', ...chartDefaults },
+          { label: 'Expenses', data: expenses, backgroundColor: 'rgba(239,68,68,0.6)', ...chartDefaults }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#a0a0a0', font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: '#666' }, grid: { color: 'rgba(255,255,255,0.03)' } },
+          y: { ticks: { color: '#666', callback: v => '₹' + (v >= 1000 ? (v/1000).toFixed(0)+'k' : v) },
+               grid: { color: 'rgba(255,255,255,0.05)' } }
+        }
+      }
+    });
+
+    if (profitChart) profitChart.destroy();
+    profitChart = new Chart(document.getElementById('profit-chart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Profit',
+          data: profits,
+          borderColor: '#22C55E',
+          backgroundColor: 'rgba(34,197,94,0.1)',
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#22C55E',
+          pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#a0a0a0', font: { size: 11 } } } },
+        scales: {
+          x: { ticks: { color: '#666' }, grid: { color: 'rgba(255,255,255,0.03)' } },
+          y: { ticks: { color: '#666', callback: v => '₹' + (v >= 1000 ? (v/1000).toFixed(0)+'k' : v) },
+               grid: { color: 'rgba(255,255,255,0.05)' } }
+        }
+      }
+    });
+  } catch (e) {
+    console.warn('Chart load failed:', e.message);
+  }
+}
+
+async function loadExpiringList() {
+  try {
+    const res = await API.get('/members/status/expiring-soon');
+    const list = document.getElementById('expiring-list');
+    if (!res.data.length) {
+      list.innerHTML = '<div class="empty-state" style="padding:30px"><div class="empty-state-icon">✅</div><div class="empty-state-title">No memberships expiring soon</div></div>';
+      return;
+    }
+    list.innerHTML = res.data.map(m => `
+      <div class="d-flex align-center gap-12" style="padding:12px 0;border-bottom:1px solid var(--border-primary)">
+        <div class="member-avatar" style="width:36px;height:36px;font-size:1rem">${esc(m.memberName.charAt(0))}</div>
+        <div style="flex:1">
+          <div class="font-semibold text-sm">${esc(m.memberName)}</div>
+          <div class="text-xs text-muted">Expires: ${formatDate(m.expiryDate)}</div>
+        </div>
+        ${statusBadge(m.status)}
+      </div>
+    `).join('');
+  } catch (e) { /* silent */ }
+}
+
+loadDashboard();
+loadChartData(currentYear);
+loadExpiringList();
+</script>
+</body>
+</html>
+

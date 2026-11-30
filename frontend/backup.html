@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Database Backup — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Database Backup</h2>
+          <p class="page-subtitle">Create, download and manage database backups</p>
+        </div>
+        <button class="btn btn-primary" id="backup-btn" onclick="createBackup()">💾 Create Backup Now</button>
+      </div>
+
+      <div class="alert alert-info mb-24">
+        Automatic weekly backups run every Sunday at 2:00 AM. Backups are saved as integrity-verified JSON snapshots (with SHA-256 checksums) containing all members, memberships, payments, expenses, plans, notifications, and settings.
+      </div>
+
+      <div class="card mb-24">
+        <div class="card-header">
+          <span class="card-title">Restore from Backup File</span>
+        </div>
+        <div class="d-flex align-center gap-12" style="flex-wrap:wrap">
+          <input type="file" id="restore-file-input" accept=".json" class="form-control" style="max-width:360px">
+          <button class="btn btn-secondary" id="restore-upload-btn" onclick="restoreFromUpload()">📂 Upload &amp; Restore</button>
+          <span class="text-xs text-muted">Warning: Restoring replaces current gym data with the snapshot in the backup file.</span>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0">
+        <div class="d-flex align-center gap-12" style="padding:16px 20px;border-bottom:1px solid var(--border-primary)">
+          <span class="card-title">Backup History</span>
+          <button class="btn btn-secondary btn-sm ml-auto" onclick="loadBackups()">↻ Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Filename</th>
+                <th>Size</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Created</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="backups-tbody">
+              <tr><td colspan="7"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Database Backup', 'backup.html');
+
+function formatBytes(bytes) {
+  if (!bytes) return '—';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+  return (bytes/1048576).toFixed(2) + ' MB';
+}
+
+async function createBackup() {
+  const btn = document.getElementById('backup-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Creating...';
+  try {
+    const res = await API.post('/backups');
+    Toast.success(res.message);
+    loadBackups();
+  } catch (e) {
+    Toast.error('Backup failed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '💾 Create Backup Now';
+  }
+}
+
+async function loadBackups() {
+  const tbody = document.getElementById('backups-tbody');
+  try {
+    const res = await API.get('/backups');
+    const backups = res.data;
+    if (!backups.length) {
+      tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state" style="padding:40px"><div class="empty-state-icon">💾</div><div class="empty-state-title">No backups yet</div><div class="empty-state-desc">Create your first backup using the button above.</div></div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = backups.map((b, i) => {
+      const statusBadge = {
+        'Completed':   'badge-active',
+        'Failed':      'badge-expired',
+        'In Progress': 'badge-expiring'
+      }[b.status] || 'badge-gold';
+      return `<tr>
+        <td class="text-muted text-sm">${i+1}</td>
+        <td class="font-semibold text-sm" style="font-family:monospace">${esc(b.filename)}</td>
+        <td class="text-secondary">${formatBytes(b.fileSize)}</td>
+        <td><span class="badge badge-gold">${b.backupType}</span></td>
+        <td><span class="badge ${statusBadge}">${b.status}</span></td>
+        <td class="text-secondary text-sm">${formatDateTime(b.createdAt)}</td>
+        <td>
+          <div class="d-flex gap-8">
+            ${b.status === 'Completed' ? `<a href="javascript:void(0)" class="btn btn-secondary btn-sm" onclick="downloadBackup(${b.id})">⬇ Download</a>` : ''}
+            ${b.status === 'Completed' ? `<button class="btn btn-secondary btn-sm" onclick="restoreBackup(${b.id}, ${jsArg(b.filename)})">🔄 Restore</button>` : ''}
+            <button class="btn-icon" onclick="deleteBackup(${b.id}, ${jsArg(b.filename)})">🗑</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="alert alert-error" style="margin:16px">${esc(e.message)}</div></td></tr>`;
+  }
+}
+
+async function downloadBackup(id) {
+  try {
+    const resp = await API.download('/backups/' + id + '/download');
+    const blob = await resp.blob();
+    const filename = resp.headers.get('content-disposition')?.match(/filename="(.+)"/)?.[1] || 'backup.json';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    Toast.success('Backup downloaded.');
+  } catch (e) {
+    Toast.error('Download failed: ' + e.message);
+  }
+}
+
+async function restoreBackup(id, filename) {
+  showConfirm(
+    `Restore database from "${filename}"? This will overwrite all current members, memberships, payments, expenses, plans, and settings.`,
+    async () => {
+      try {
+        const res = await API.post('/backups/' + id + '/restore');
+        Toast.success(res.message || 'Database restored successfully.');
+        loadBackups();
+      } catch (e) {
+        Toast.error('Restore failed: ' + e.message);
+      }
+    },
+    'Restore Database'
+  );
+}
+
+async function restoreFromUpload() {
+  const input = document.getElementById('restore-file-input');
+  const file = input.files?.[0];
+  if (!file) {
+    Toast.error('Please select a .json backup file first.');
+    return;
+  }
+  showConfirm(
+    `Upload and restore from "${esc(file.name)}"? This will overwrite all current members, memberships, payments, expenses, plans, and settings.`,
+    async () => {
+      const btn = document.getElementById('restore-upload-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Restoring...';
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        const resp = await fetch(API_BASE + '/backups/restore-upload', {
+          method: 'POST',
+          headers: Auth.getToken() ? { 'Authorization': 'Bearer ' + Auth.getToken() } : {},
+          body: formData
+        });
+        if (resp.status === 401) { Auth.logout(); return; }
+        const json = await resp.json().catch(() => ({ success: false, message: 'Restore failed' }));
+        if (!resp.ok && !json.success) throw new Error(json.message || 'Restore failed');
+        Toast.success(json.message || 'Database restored successfully.');
+        input.value = '';
+        loadBackups();
+      } catch (e) {
+        Toast.error('Restore failed: ' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '📂 Upload &amp; Restore';
+      }
+    },
+    'Restore Database from File'
+  );
+}
+
+async function deleteBackup(id, filename) {
+  showConfirm(`Delete backup "${filename}"? The file will be permanently removed from disk.`, async () => {
+    try {
+      await API.delete('/backups/' + id);
+      Toast.success('Backup deleted.');
+      loadBackups();
+    } catch (e) {
+      Toast.error(e.message);
+    }
+  }, 'Delete Backup');
+}
+
+loadBackups();
+</script>
+</body>
+</html>
+

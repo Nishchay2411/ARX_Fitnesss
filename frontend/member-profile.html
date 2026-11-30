@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Member Profile — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="page-header mb-24">
+        <div>
+          <a href="members.html" class="text-muted text-sm">← Back to Members</a>
+          <h2 class="page-title mt-16" id="profile-name">Loading...</h2>
+        </div>
+        <div class="d-flex gap-12" id="action-buttons"></div>
+      </div>
+
+      <div id="profile-container">
+        <div class="empty-state"><div class="spinner" style="width:40px;height:40px;border-width:3px"></div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- Edit Member Modal -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title">Edit Member</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div id="edit-alert"></div>
+    <div class="form-group">
+      <label class="form-label">Full Name <span class="required">*</span></label>
+      <input type="text" id="edit-name" class="form-control">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Mobile Number <span class="required">*</span></label>
+        <input type="tel" id="edit-mobile" class="form-control" maxlength="10">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Gender <span class="required">*</span></label>
+        <select id="edit-gender" class="form-control">
+          <option value="Male">Male</option>
+          <option value="Female">Female</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>Cancel</button>
+      <button class="btn btn-primary" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Renew Modal -->
+<div class="modal-overlay" id="renew-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title">Renew Membership</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div id="renew-alert"></div>
+    <div class="form-group">
+      <label class="form-label">Membership Plan <span class="required">*</span></label>
+      <select id="renew-plan" class="form-control" onchange="onRenewPlanChange()"></select>
+    </div>
+    <div id="renew-custom-wrap" style="display:none">
+      <div class="form-group">
+        <label class="form-label">Custom Duration (days) <span class="required">*</span></label>
+        <input type="number" id="renew-custom-days" class="form-control" min="1">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Amount (₹) <span class="required">*</span></label>
+        <input type="number" id="renew-amount" class="form-control" min="0.01" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Date <span class="required">*</span></label>
+        <input type="date" id="renew-date" class="form-control">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Payment Method <span class="required">*</span></label>
+      <select id="renew-method" class="form-control">
+        <option value="Cash">Cash</option>
+        <option value="UPI">UPI</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>Cancel</button>
+      <button class="btn btn-primary" onclick="submitRenewal()">Renew Membership</button>
+    </div>
+  </div>
+</div>
+
+<!-- Freeze Modal -->
+<div class="modal-overlay" id="freeze-modal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-header">
+      <h3 class="modal-title">Freeze Membership</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="alert alert-info mb-16">The membership expiry date will be extended by the freeze period.</div>
+    <div class="form-group">
+      <label class="form-label">Freeze Duration (days) <span class="required">*</span></label>
+      <input type="number" id="freeze-days" class="form-control" min="1" placeholder="e.g. 14">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>Cancel</button>
+      <button class="btn btn-primary" onclick="submitFreeze()">Freeze Membership</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cancel Modal -->
+<div class="modal-overlay" id="cancel-modal">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header">
+      <h3 class="modal-title">Cancel Membership</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="alert alert-warning mb-16">This will cancel the member's active membership. The record will be preserved.</div>
+    <div class="form-group">
+      <label class="form-label">Cancellation Note (optional)</label>
+      <textarea id="cancel-note" class="form-control" rows="3" placeholder="Reason for cancellation..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>Keep Membership</button>
+      <button class="btn btn-danger" onclick="submitCancel()">Cancel Membership</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+const memberId = new URLSearchParams(window.location.search).get('id');
+if (!memberId) window.location.href = 'members.html';
+
+initPage('Member Profile', 'members.html');
+setupModalClose('edit-modal');
+setupModalClose('renew-modal');
+setupModalClose('freeze-modal');
+setupModalClose('cancel-modal');
+
+let memberData = null;
+let plans = [];
+
+async function loadProfile() {
+  try {
+    const [memberRes, plansRes] = await Promise.all([
+      API.get('/members/' + memberId),
+      API.get('/membership-plans?activeOnly=true')
+    ]);
+    memberData = memberRes.data;
+    plans = plansRes.data;
+
+    document.getElementById('profile-name').textContent = memberData.fullName;
+    document.title = memberData.fullName + ' — ARX Gym Manager';
+
+    renderProfile(memberData);
+    renderActionButtons(memberData);
+    populateRenewPlans(plans);
+  } catch (e) {
+    document.getElementById('profile-container').innerHTML =
+      `<div class="alert alert-error">${esc(e.message)}</div>`;
+  }
+}
+
+function renderProfile(m) {
+  const activeMembership = m.memberships?.[0];
+  const initials = m.fullName.split(' ').map(w => w[0]).join('').substring(0,2).toUpperCase();
+
+  document.getElementById('profile-container').innerHTML = `
+    <div class="member-profile-header mb-24">
+      <div class="member-avatar">${initials}</div>
+      <div class="member-info-primary">
+        <div class="member-name">${esc(m.fullName)}</div>
+        <div class="member-meta">
+          <span>📱 ${esc(m.mobileNumber)}</span>
+          <span>👤 ${m.gender}</span>
+          <span>📅 Joined: ${formatDate(m.joiningDate)}</span>
+        </div>
+        <div class="mt-16">
+          ${activeMembership ? statusBadge(activeMembership.status) : '<span class="badge badge-cancelled">No Membership</span>'}
+        </div>
+      </div>
+    </div>
+
+    <div class="two-col mb-24">
+      <!-- Current Membership -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Current Membership</span>
+        </div>
+        ${activeMembership ? `
+          <div style="display:grid;gap:12px">
+            <div class="d-flex align-center gap-12">
+              <span class="text-muted text-sm" style="min-width:100px">Plan</span>
+              <span class="font-semibold">${esc(activeMembership.planName)}</span>
+            </div>
+            <div class="d-flex align-center gap-12">
+              <span class="text-muted text-sm" style="min-width:100px">Start Date</span>
+              <span>${formatDate(activeMembership.startDate)}</span>
+            </div>
+            <div class="d-flex align-center gap-12">
+              <span class="text-muted text-sm" style="min-width:100px">Expiry Date</span>
+              <span class="font-semibold text-gold">${formatDate(activeMembership.expiryDate)}</span>
+            </div>
+            <div class="d-flex align-center gap-12">
+              <span class="text-muted text-sm" style="min-width:100px">Status</span>
+              ${statusBadge(activeMembership.status)}
+            </div>
+            ${activeMembership.freezeDays > 0 ? `
+            <div class="d-flex align-center gap-12">
+              <span class="text-muted text-sm" style="min-width:100px">Freeze Days</span>
+              <span>${activeMembership.freezeDays} days used</span>
+            </div>` : ''}
+          </div>
+        ` : '<div class="text-muted text-sm">No active membership</div>'}
+      </div>
+
+      <!-- Payment History -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Payment History</span>
+        </div>
+        <div id="payment-history-list">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- All Memberships -->
+    ${m.memberships?.length > 1 ? `
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Membership History</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Plan</th><th>Start</th><th>Expiry</th><th>Status</th></tr></thead>
+          <tbody>
+            ${m.memberships.map(ms => `
+              <tr>
+                <td>${esc(ms.planName)}</td>
+                <td>${formatDate(ms.startDate)}</td>
+                <td>${formatDate(ms.expiryDate)}</td>
+                <td>${statusBadge(ms.status)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : ''}
+  `;
+
+  loadPaymentHistory();
+}
+
+async function loadPaymentHistory() {
+  try {
+    const res = await API.get('/finance/payments/member/' + memberId);
+    const listEl = document.getElementById('payment-history-list');
+    if (!res.data.length) {
+      listEl.innerHTML = '<div class="text-muted text-sm">No payment records</div>';
+      return;
+    }
+    listEl.innerHTML = res.data.map(p => `
+      <div class="d-flex align-center gap-12" style="padding:10px 0;border-bottom:1px solid var(--border-primary)">
+        <div style="flex:1">
+          <div class="font-semibold text-sm">${formatCurrency(p.amount)}</div>
+          <div class="text-xs text-muted">${p.paymentType} · ${p.paymentMethod}</div>
+        </div>
+        <div class="text-sm text-muted">${formatDate(p.paymentDate)}</div>
+        <span class="badge badge-gold text-xs">${esc(p.planName)}</span>
+      </div>
+    `).join('');
+  } catch (e) {
+    document.getElementById('payment-history-list').innerHTML = '<div class="text-muted text-sm">Failed to load payments</div>';
+  }
+}
+
+function renderActionButtons(m) {
+  const activeMembership = m.memberships?.[0];
+  const status = activeMembership?.status;
+  let btns = `<button class="btn btn-secondary" onclick="openModal('edit-modal')">✏ Edit</button>`;
+
+  if (status === 'Active' || status === 'Expiring Soon') {
+    btns += `<button class="btn btn-secondary" onclick="openModal('freeze-modal')">❄ Freeze</button>`;
+    btns += `<button class="btn btn-primary" onclick="openModal('renew-modal')">🔄 Renew</button>`;
+    btns += `<button class="btn btn-danger" onclick="openModal('cancel-modal')">🚫 Cancel</button>`;
+  } else if (status === 'Expired' || status === 'Cancelled') {
+    btns += `<button class="btn btn-primary" onclick="openModal('renew-modal')">🔄 Renew</button>`;
+  } else if (status === 'Frozen') {
+    btns += `<button class="btn btn-secondary" onclick="unfreezeMembership()">❄ Unfreeze</button>`;
+    btns += `<button class="btn btn-primary" onclick="openModal('renew-modal')">🔄 Renew</button>`;
+    btns += `<button class="btn btn-danger" onclick="openModal('cancel-modal')">🚫 Cancel</button>`;
+  } else {
+    btns += `<button class="btn btn-primary" onclick="openModal('renew-modal')">➕ Add Membership</button>`;
+  }
+
+  document.getElementById('action-buttons').innerHTML = btns;
+
+  // Pre-fill edit modal
+  document.getElementById('edit-name').value = m.fullName;
+  document.getElementById('edit-mobile').value = m.mobileNumber;
+  document.getElementById('edit-gender').value = m.gender;
+}
+
+function populateRenewPlans(plans) {
+  document.getElementById('renew-plan').innerHTML =
+    plans.map(p => `<option value="${p.id}" data-price="${p.price}" data-custom="${p.custom}">${esc(p.name)} — ₹${p.price}</option>`).join('');
+  onRenewPlanChange();
+  document.getElementById('renew-date').value = todayISO();
+}
+
+function onRenewPlanChange() {
+  const sel = document.getElementById('renew-plan');
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt) return;
+  const isCustom = opt.dataset.custom === 'true';
+  document.getElementById('renew-custom-wrap').style.display = isCustom ? '' : 'none';
+  document.getElementById('renew-amount').value = opt.dataset.price || '';
+}
+
+async function saveEdit() {
+  const name = document.getElementById('edit-name').value.trim();
+  const mobile = document.getElementById('edit-mobile').value.trim();
+  const gender = document.getElementById('edit-gender').value;
+  if (!name || !mobile || !gender) { showAlert('edit-alert', 'All fields are required.'); return; }
+  try {
+    await API.put('/members/' + memberId, { fullName: name, mobileNumber: mobile, gender });
+    closeModal('edit-modal');
+    Toast.success('Member updated.');
+    loadProfile();
+  } catch (e) {
+    showAlert('edit-alert', e.message);
+  }
+}
+
+async function submitRenewal() {
+  const planSel = document.getElementById('renew-plan');
+  const opt = planSel.options[planSel.selectedIndex];
+  const isCustom = opt?.dataset.custom === 'true';
+  const customDays = +document.getElementById('renew-custom-days').value || null;
+  const amount = +document.getElementById('renew-amount').value;
+  const date = document.getElementById('renew-date').value;
+  const method = document.getElementById('renew-method').value;
+  if (!amount || !date || !method) { showAlert('renew-alert', 'All fields are required.'); return; }
+  try {
+    const res = await API.post('/members/' + memberId + '/renew', {
+      planId: +planSel.value, paymentAmount: amount, paymentDate: date, paymentMethod: method,
+      customDurationDays: isCustom ? customDays : null
+    });
+    closeModal('renew-modal');
+    Toast.success(res.message);
+    loadProfile();
+  } catch (e) {
+    showAlert('renew-alert', e.message);
+  }
+}
+
+async function submitFreeze() {
+  const days = +document.getElementById('freeze-days').value;
+  if (!days || days < 1) { Toast.error('Enter a valid freeze duration.'); return; }
+  try {
+    const res = await API.post('/members/' + memberId + '/freeze', { freezeDays: days });
+    closeModal('freeze-modal');
+    Toast.success(res.message);
+    loadProfile();
+  } catch (e) {
+    Toast.error(e.message);
+  }
+}
+
+async function unfreezeMembership() {
+  showConfirm('Unfreeze this membership now? Unused freeze days will be adjusted on the expiry date.', async () => {
+    try {
+      const res = await API.post('/members/' + memberId + '/unfreeze');
+      Toast.success(res.message);
+      loadProfile();
+    } catch (e) {
+      Toast.error(e.message);
+    }
+  }, 'Unfreeze Membership');
+}
+
+async function submitCancel() {
+  const note = document.getElementById('cancel-note').value;
+  try {
+    await API.post('/members/' + memberId + '/cancel', { cancellationNote: note });
+    closeModal('cancel-modal');
+    Toast.success('Membership cancelled.');
+    loadProfile();
+  } catch (e) {
+    Toast.error(e.message);
+  }
+}
+
+loadProfile();
+</script>
+</body>
+</html>
+

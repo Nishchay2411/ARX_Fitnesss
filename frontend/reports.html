@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Financial Reports — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Financial Reports</h2>
+          <p class="page-subtitle">Generate and download financial reports</p>
+        </div>
+      </div>
+
+      <!-- Report Generator Card -->
+      <div class="card mb-24">
+        <div class="card-title mb-16">Generate Report</div>
+        <div class="d-flex align-center gap-12 flex-wrap">
+          <div class="form-group" style="margin:0">
+            <select id="report-period" class="form-control" style="min-width:150px" onchange="onPeriodChange()">
+              <option value="daily">Daily</option>
+              <option value="monthly" selected>Monthly</option>
+              <option value="yearly">Yearly</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0">
+            <input type="date" id="report-date" class="form-control">
+          </div>
+          <div class="form-group" style="margin:0">
+            <input type="month" id="report-month" class="form-control" style="display:none">
+          </div>
+          <div class="form-group" style="margin:0">
+            <input type="number" id="report-year" class="form-control" style="display:none;width:100px" placeholder="2025" min="2020" max="2099">
+          </div>
+          <button class="btn btn-secondary" onclick="loadReportPreview()">🔍 Preview</button>
+          <button class="btn btn-primary" onclick="downloadReport('pdf')">📄 Download PDF</button>
+          <button class="btn btn-secondary" onclick="downloadReport('excel')">📊 Download Excel</button>
+        </div>
+      </div>
+
+      <!-- Preview -->
+      <div id="report-preview" style="display:none">
+        <div class="stats-grid mb-24">
+          <div class="stat-card"><div class="stat-label">Total Revenue</div><div class="stat-value gold" id="rp-rev">—</div></div>
+          <div class="stat-card"><div class="stat-label">Total Expenses</div><div class="stat-value danger" id="rp-exp">—</div></div>
+          <div class="stat-card"><div class="stat-label">Net Profit</div><div class="stat-value success" id="rp-profit">—</div></div>
+        </div>
+
+        <div class="two-col mb-24">
+          <div class="card">
+            <div class="card-title mb-16">Revenue Details</div>
+            <div id="rp-payments-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-title mb-16">Expense Details</div>
+            <div id="rp-expenses-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Annual Chart -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Annual Financial Overview</span>
+          <select id="chart-year" class="form-control" style="width:100px;padding:6px 10px;font-size:0.8rem"></select>
+        </div>
+        <div class="chart-container" style="height:320px">
+          <canvas id="annual-chart"></canvas>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Financial Reports', 'reports.html');
+
+const yearSel = document.getElementById('chart-year');
+const currentYear = new Date().getFullYear();
+for (let y = currentYear; y >= currentYear - 3; y--) {
+  yearSel.insertAdjacentHTML('beforeend', `<option value="${y}" ${y===currentYear?'selected':''}>${y}</option>`);
+}
+yearSel.addEventListener('change', () => loadAnnualChart(+yearSel.value));
+
+// Set defaults
+document.getElementById('report-date').value = todayISO();
+document.getElementById('report-month').value = new Date().toISOString().substring(0,7);
+document.getElementById('report-year').value = currentYear;
+
+function onPeriodChange() {
+  const period = document.getElementById('report-period').value;
+  document.getElementById('report-date').style.display  = period === 'daily'   ? '' : 'none';
+  document.getElementById('report-month').style.display = period === 'monthly' ? '' : 'none';
+  document.getElementById('report-year').style.display  = period === 'yearly'  ? '' : 'none';
+}
+onPeriodChange();
+
+function getReportParams() {
+  const period = document.getElementById('report-period').value;
+  let date;
+  if (period === 'daily')   date = document.getElementById('report-date').value;
+  if (period === 'monthly') { const m = document.getElementById('report-month').value; date = m + '-01'; }
+  if (period === 'yearly')  date = document.getElementById('report-year').value + '-01-01';
+  return { period, date };
+}
+
+async function loadReportPreview() {
+  const { period, date } = getReportParams();
+  document.getElementById('report-preview').style.display = '';
+  document.getElementById('rp-rev').textContent = '...';
+  document.getElementById('rp-exp').textContent = '...';
+  document.getElementById('rp-profit').textContent = '...';
+  try {
+    const stats = await API.get('/finance/stats');
+    const s = stats.data;
+    if (period === 'daily') {
+      document.getElementById('rp-rev').textContent    = formatCurrency(s.todayRevenue);
+      document.getElementById('rp-exp').textContent    = formatCurrency(s.todayExpenses);
+      document.getElementById('rp-profit').textContent = formatCurrency(s.todayProfit);
+    } else if (period === 'monthly') {
+      document.getElementById('rp-rev').textContent    = formatCurrency(s.monthRevenue);
+      document.getElementById('rp-exp').textContent    = formatCurrency(s.monthExpenses);
+      document.getElementById('rp-profit').textContent = formatCurrency(s.monthProfit);
+    } else {
+      document.getElementById('rp-rev').textContent    = formatCurrency(s.yearRevenue);
+      document.getElementById('rp-exp').textContent    = formatCurrency(s.yearExpenses);
+      document.getElementById('rp-profit').textContent = formatCurrency(s.yearProfit);
+    }
+
+    // Load payment list
+    const pays = await API.get('/finance/payments');
+    renderPaymentList(pays.data, period, date);
+    const exps = await API.get('/finance/expenses');
+    renderExpenseList(exps.data, period, date);
+  } catch (e) {
+    Toast.error('Preview failed: ' + e.message);
+  }
+}
+
+function renderPaymentList(payments, period, date) {
+  const el = document.getElementById('rp-payments-list');
+  if (!payments.length) { el.innerHTML = '<div class="text-muted text-sm">No payments</div>'; return; }
+  el.innerHTML = payments.slice(0,10).map(p => `
+    <div class="d-flex align-center gap-8" style="padding:8px 0;border-bottom:1px solid var(--border-primary)">
+      <div style="flex:1">
+        <div class="text-sm font-semibold">${esc(p.memberName)}</div>
+        <div class="text-xs text-muted">${esc(p.planName)} · ${p.paymentMethod}</div>
+      </div>
+      <div class="text-gold font-semibold text-sm">${formatCurrency(p.amount)}</div>
+    </div>
+  `).join('') + (payments.length > 10 ? `<div class="text-muted text-xs mt-16">+${payments.length-10} more</div>` : '');
+}
+
+function renderExpenseList(expenses, period, date) {
+  const el = document.getElementById('rp-expenses-list');
+  if (!expenses.length) { el.innerHTML = '<div class="text-muted text-sm">No expenses</div>'; return; }
+  el.innerHTML = expenses.slice(0,10).map(e => `
+    <div class="d-flex align-center gap-8" style="padding:8px 0;border-bottom:1px solid var(--border-primary)">
+      <div style="flex:1">
+        <div class="text-sm font-semibold">${esc(e.title)}</div>
+        <div class="text-xs text-muted">${esc(e.categoryName)}</div>
+      </div>
+      <div class="text-danger font-semibold text-sm">${formatCurrency(e.amount)}</div>
+    </div>
+  `).join('') + (expenses.length > 10 ? `<div class="text-muted text-xs mt-16">+${expenses.length-10} more</div>` : '');
+}
+
+async function downloadReport(format) {
+  const { period, date } = getReportParams();
+  const url = `/finance/reports/${format}?period=${period}&date=${date}`;
+  try {
+    const resp = await API.download(url);
+    const blob = await resp.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `arx_report_${period}_${date}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    Toast.success('Report downloaded.');
+  } catch (e) {
+    Toast.error('Download failed: ' + e.message);
+  }
+}
+
+let annualChart;
+async function loadAnnualChart(year) {
+  try {
+    const res = await API.get('/finance/chart/' + year);
+    const data = res.data;
+    const labels = data.map(d => d.monthName);
+    if (annualChart) annualChart.destroy();
+    annualChart = new Chart(document.getElementById('annual-chart'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Revenue', data: data.map(d=>+d.revenue), backgroundColor:'rgba(201,160,44,0.75)', borderRadius:4 },
+          { label: 'Expenses', data: data.map(d=>+d.expenses), backgroundColor:'rgba(239,68,68,0.6)', borderRadius:4 },
+          { label: 'Profit', data: data.map(d=>+d.profit),
+            type:'line', borderColor:'#22C55E', backgroundColor:'rgba(34,197,94,0.1)',
+            fill:true, tension:0.4, pointBackgroundColor:'#22C55E', pointRadius:4, yAxisID:'y' }
+        ]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        plugins: { legend: { labels: { color:'#a0a0a0', font:{size:11} } } },
+        scales: {
+          x: { ticks:{color:'#666'}, grid:{color:'rgba(255,255,255,0.03)'} },
+          y: { ticks:{color:'#666', callback: v=>'₹'+(v>=1000?(v/1000).toFixed(0)+'k':v)},
+               grid:{color:'rgba(255,255,255,0.05)'} }
+        }
+      }
+    });
+  } catch(e) {}
+}
+
+loadAnnualChart(currentYear);
+</script>
+</body>
+</html>
+

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Member — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Add New Member</h2>
+          <p class="page-subtitle">Complete the 3-step registration process</p>
+        </div>
+        <a href="members.html" class="btn btn-secondary">← Back to Members</a>
+      </div>
+
+      <!-- Stepper -->
+      <div class="stepper mb-24" id="stepper">
+        <div class="step active" id="step1-indicator">
+          <div class="step-circle">1</div>
+          <div class="step-label">Personal Details</div>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="step2-indicator">
+          <div class="step-circle">2</div>
+          <div class="step-label">Membership</div>
+        </div>
+        <div class="step-line"></div>
+        <div class="step" id="step3-indicator">
+          <div class="step-circle">3</div>
+          <div class="step-label">Payment</div>
+        </div>
+      </div>
+
+      <div class="card" style="max-width:640px;margin:0 auto">
+        <div id="form-alert"></div>
+
+        <!-- Step 1: Personal Details -->
+        <div id="step1">
+          <h3 class="mb-16">Personal Details</h3>
+          <div class="form-group">
+            <label class="form-label">Full Name <span class="required">*</span></label>
+            <input type="text" id="full-name" class="form-control" placeholder="Enter full name">
+            <div class="form-error">Full name is required</div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Mobile Number <span class="required">*</span></label>
+              <input type="tel" id="mobile" class="form-control" placeholder="10-digit number" maxlength="10">
+              <div class="form-error">Enter a valid 10-digit mobile number</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Gender <span class="required">*</span></label>
+              <select id="gender" class="form-control">
+                <option value="">Select gender</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+              <div class="form-error">Gender is required</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Joining Date <span class="required">*</span></label>
+            <input type="date" id="joining-date" class="form-control">
+            <div class="form-error">Joining date is required</div>
+          </div>
+          <div class="d-flex gap-12 mt-16" style="justify-content:flex-end">
+            <button class="btn btn-primary" onclick="goStep(2)">Next: Membership →</button>
+          </div>
+        </div>
+
+        <!-- Step 2: Membership -->
+        <div id="step2" style="display:none">
+          <h3 class="mb-16">Membership Details</h3>
+          <div class="form-group">
+            <label class="form-label">Membership Plan <span class="required">*</span></label>
+            <select id="plan-id" class="form-control" onchange="onPlanChange()">
+              <option value="">Loading plans...</option>
+            </select>
+            <div class="form-error">Select a membership plan</div>
+          </div>
+          <div id="custom-duration-wrap" style="display:none">
+            <div class="form-group">
+              <label class="form-label">Custom Duration (days) <span class="required">*</span></label>
+              <input type="number" id="custom-days" class="form-control" placeholder="e.g. 45" min="1">
+              <div class="form-error">Enter custom duration in days</div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Start Date <span class="required">*</span></label>
+              <input type="date" id="ms-start" class="form-control" onchange="calcExpiry()">
+              <div class="form-error">Start date is required</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Expiry Date (auto-calculated)</label>
+              <input type="date" id="ms-expiry" class="form-control" readonly style="background:var(--bg-secondary);opacity:0.7">
+            </div>
+          </div>
+          <div class="d-flex gap-12 mt-16" style="justify-content:flex-end">
+            <button class="btn btn-secondary" onclick="goStep(1)">← Back</button>
+            <button class="btn btn-primary" onclick="goStep(3)">Next: Payment →</button>
+          </div>
+        </div>
+
+        <!-- Step 3: Payment -->
+        <div id="step3" style="display:none">
+          <h3 class="mb-16">Payment Details</h3>
+          <div class="alert alert-info mb-16">Only full payment is accepted. Partial payments are not supported.</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Payment Amount (₹) <span class="required">*</span></label>
+              <input type="number" id="pay-amount" class="form-control" placeholder="0.00" min="0.01" step="0.01">
+              <div class="form-error">Enter payment amount</div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Payment Date <span class="required">*</span></label>
+              <input type="date" id="pay-date" class="form-control">
+              <div class="form-error">Payment date is required</div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Payment Method <span class="required">*</span></label>
+            <select id="pay-method" class="form-control">
+              <option value="">Select method</option>
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+            </select>
+            <div class="form-error">Select payment method</div>
+          </div>
+
+          <!-- Summary -->
+          <div class="card" style="background:var(--bg-secondary);margin:16px 0">
+            <div class="card-title mb-16">Registration Summary</div>
+            <div id="summary-content" class="text-sm" style="color:var(--text-secondary);line-height:2"></div>
+          </div>
+
+          <div class="d-flex gap-12 mt-16" style="justify-content:flex-end">
+            <button class="btn btn-secondary" onclick="goStep(2)">← Back</button>
+            <button class="btn btn-primary btn-lg" id="submit-btn" onclick="submitRegistration()">
+              ✓ Register Member
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Add Member', 'add-member.html');
+
+let plans = [];
+let currentStep = 1;
+
+// Set default dates
+document.getElementById('joining-date').value = todayISO();
+document.getElementById('ms-start').value = todayISO();
+document.getElementById('pay-date').value = todayISO();
+
+// Load plans
+async function loadPlans() {
+  const sel = document.getElementById('plan-id');
+  try {
+    const res = await API.get('/membership-plans?activeOnly=true');
+    plans = res.data;
+    sel.innerHTML = '<option value="">Select a plan</option>' +
+      plans.map(p => `<option value="${p.id}" data-months="${p.durationMonths||''}" data-days="${p.durationDays||''}" data-custom="${p.custom}">${esc(p.name)} — ₹${p.price}</option>`).join('');
+  } catch (e) {
+    sel.innerHTML = '<option value="">Failed to load plans</option>';
+  }
+}
+
+function onPlanChange() {
+  const sel = document.getElementById('plan-id');
+  const opt = sel.options[sel.selectedIndex];
+  const isCustom = opt?.dataset.custom === 'true';
+  document.getElementById('custom-duration-wrap').style.display = isCustom ? '' : 'none';
+  calcExpiry();
+}
+
+function calcExpiry() {
+  const sel = document.getElementById('plan-id');
+  const opt = sel.options[sel.selectedIndex];
+  const startStr = document.getElementById('ms-start').value;
+  if (!opt || !opt.value || !startStr) { document.getElementById('ms-expiry').value = ''; return; }
+
+  const start = new Date(startStr);
+  const months = +opt.dataset.months;
+  const days = +opt.dataset.days;
+  const isCustom = opt.dataset.custom === 'true';
+  const customDays = +document.getElementById('custom-days')?.value || 0;
+
+  let expiry;
+  if (isCustom && customDays > 0) {
+    expiry = new Date(start);
+    expiry.setDate(expiry.getDate() + customDays);
+  } else if (days > 0) {
+    expiry = new Date(start);
+    expiry.setDate(expiry.getDate() + days);
+  } else if (months > 0) {
+    expiry = new Date(start);
+    expiry.setMonth(expiry.getMonth() + months);
+  }
+  if (expiry) document.getElementById('ms-expiry').value = expiry.toISOString().split('T')[0];
+}
+
+document.getElementById('custom-days')?.addEventListener('input', calcExpiry);
+
+function goStep(step) {
+  if (step > currentStep && !validateStep(currentStep)) return;
+
+  document.getElementById('step' + currentStep).style.display = 'none';
+  document.getElementById('step' + step).style.display = '';
+
+  // Update stepper indicators
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById('step' + i + '-indicator');
+    el.classList.remove('active', 'done');
+    if (i < step) el.classList.add('done');
+    else if (i === step) el.classList.add('active');
+  }
+  currentStep = step;
+  clearAlert('form-alert');
+
+  if (step === 3) buildSummary();
+}
+
+function validateStep(step) {
+  if (step === 1) {
+    const name = document.getElementById('full-name').value.trim();
+    const mobile = document.getElementById('mobile').value.trim();
+    const gender = document.getElementById('gender').value;
+    const date = document.getElementById('joining-date').value;
+    let ok = true;
+    if (!name) { document.getElementById('full-name').classList.add('is-invalid'); ok = false; }
+    else document.getElementById('full-name').classList.remove('is-invalid');
+    if (!mobile || !/^[6-9]\d{9}$/.test(mobile)) { document.getElementById('mobile').classList.add('is-invalid'); ok = false; }
+    else document.getElementById('mobile').classList.remove('is-invalid');
+    if (!gender) { document.getElementById('gender').classList.add('is-invalid'); ok = false; }
+    else document.getElementById('gender').classList.remove('is-invalid');
+    if (!date) { document.getElementById('joining-date').classList.add('is-invalid'); ok = false; }
+    else document.getElementById('joining-date').classList.remove('is-invalid');
+    return ok;
+  }
+  if (step === 2) {
+    const plan = document.getElementById('plan-id').value;
+    const start = document.getElementById('ms-start').value;
+    const isCustom = document.getElementById('plan-id').options[document.getElementById('plan-id').selectedIndex]?.dataset.custom === 'true';
+    const customDays = document.getElementById('custom-days')?.value;
+    let ok = true;
+    if (!plan) { document.getElementById('plan-id').classList.add('is-invalid'); ok = false; }
+    else document.getElementById('plan-id').classList.remove('is-invalid');
+    if (!start) { document.getElementById('ms-start').classList.add('is-invalid'); ok = false; }
+    else document.getElementById('ms-start').classList.remove('is-invalid');
+    if (isCustom && (!customDays || +customDays < 1)) {
+      document.getElementById('custom-days').classList.add('is-invalid'); ok = false;
+    }
+    return ok;
+  }
+  return true;
+}
+
+function buildSummary() {
+  const sel = document.getElementById('plan-id');
+  const opt = sel.options[sel.selectedIndex];
+  const html = `
+    <div>Name: <strong>${document.getElementById('full-name').value}</strong></div>
+    <div>Mobile: <strong>${document.getElementById('mobile').value}</strong></div>
+    <div>Gender: <strong>${document.getElementById('gender').value}</strong></div>
+    <div>Plan: <strong>${opt?.text || '—'}</strong></div>
+    <div>Start: <strong>${formatDate(document.getElementById('ms-start').value)}</strong></div>
+    <div>Expiry: <strong>${formatDate(document.getElementById('ms-expiry').value)}</strong></div>
+  `;
+  document.getElementById('summary-content').innerHTML = html;
+}
+
+async function submitRegistration() {
+  const payAmt = document.getElementById('pay-amount').value;
+  const payDate = document.getElementById('pay-date').value;
+  const payMethod = document.getElementById('pay-method').value;
+  let ok = true;
+  if (!payAmt || +payAmt <= 0) { document.getElementById('pay-amount').classList.add('is-invalid'); ok = false; }
+  else document.getElementById('pay-amount').classList.remove('is-invalid');
+  if (!payDate) { document.getElementById('pay-date').classList.add('is-invalid'); ok = false; }
+  else document.getElementById('pay-date').classList.remove('is-invalid');
+  if (!payMethod) { document.getElementById('pay-method').classList.add('is-invalid'); ok = false; }
+  else document.getElementById('pay-method').classList.remove('is-invalid');
+  if (!ok) return;
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Registering...';
+
+  const sel = document.getElementById('plan-id');
+  const isCustom = sel.options[sel.selectedIndex]?.dataset.custom === 'true';
+
+  const payload = {
+    fullName: document.getElementById('full-name').value.trim(),
+    mobileNumber: document.getElementById('mobile').value.trim(),
+    gender: document.getElementById('gender').value,
+    joiningDate: document.getElementById('joining-date').value,
+    planId: +document.getElementById('plan-id').value,
+    membershipStartDate: document.getElementById('ms-start').value,
+    customDurationDays: isCustom ? +document.getElementById('custom-days').value : null,
+    paymentAmount: +payAmt,
+    paymentDate: payDate,
+    paymentMethod: payMethod
+  };
+
+  try {
+    const res = await API.post('/members', payload);
+    Toast.success('Member registered successfully!');
+    setTimeout(() => window.location.href = 'member-profile.html?id=' + res.memberId, 1200);
+  } catch (e) {
+    showAlert('form-alert', e.message, 'error');
+    btn.disabled = false;
+    btn.innerHTML = '✓ Register Member';
+  }
+}
+
+loadPlans();
+</script>
+</body>
+</html>
+

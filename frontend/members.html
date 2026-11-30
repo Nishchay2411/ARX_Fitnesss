@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Members — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+
+      <div class="page-header">
+        <div>
+          <h2 class="page-title" id="page-title">All Members</h2>
+          <p class="page-subtitle" id="page-subtitle">Manage gym members and memberships</p>
+        </div>
+        <div class="d-flex gap-12">
+          <div class="search-bar">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-input" class="form-control" placeholder="Search by name..." id="search">
+          </div>
+          <a href="add-member.html" class="btn btn-primary">➕ Add Member</a>
+        </div>
+      </div>
+
+      <!-- Status tabs -->
+      <div class="d-flex gap-8 mb-24" id="status-tabs">
+        <button class="btn btn-secondary btn-sm tab-btn active" data-status="all">All</button>
+        <button class="btn btn-secondary btn-sm tab-btn" data-status="active">Active</button>
+        <button class="btn btn-secondary btn-sm tab-btn" data-status="expiring">Expiring Soon</button>
+        <button class="btn btn-secondary btn-sm tab-btn" data-status="expired">Expired</button>
+        <button class="btn btn-secondary btn-sm tab-btn" data-status="frozen">Frozen</button>
+        <button class="btn btn-secondary btn-sm tab-btn" data-status="cancelled">Cancelled</button>
+      </div>
+
+      <div class="card" style="padding:0">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Mobile</th>
+                <th>Gender</th>
+                <th>Joining Date</th>
+                <th>Plan</th>
+                <th>Expiry</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="members-tbody">
+              <tr><td colspan="9"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Members', 'members.html');
+
+let allMembers = [];
+let currentStatus = 'all';
+let searchTimer;
+
+// Check URL params
+const urlParams = new URLSearchParams(window.location.search);
+const statusParam = urlParams.get('status');
+if (statusParam) {
+  currentStatus = statusParam;
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.status === statusParam);
+  });
+  if (statusParam === 'expired') {
+    document.getElementById('page-title').textContent = 'Expired Members';
+    document.getElementById('page-subtitle').textContent = 'Members with expired memberships';
+  } else if (statusParam === 'cancelled') {
+    document.getElementById('page-title').textContent = 'Cancelled Members';
+    document.getElementById('page-subtitle').textContent = 'Members with cancelled memberships';
+  }
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentStatus = btn.dataset.status;
+    loadMembers();
+  });
+});
+
+document.getElementById('search-input').addEventListener('input', (e) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadMembers(e.target.value), 350);
+});
+
+async function loadMembers(searchTerm = '') {
+  const tbody = document.getElementById('members-tbody');
+  tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state" style="padding:30px"><div class="spinner"></div></div></td></tr>';
+
+  try {
+    let endpoint = '/members';
+    if (searchTerm) endpoint += '?search=' + encodeURIComponent(searchTerm);
+
+    // For specific statuses, use dedicated endpoints
+    let members = [];
+    if (currentStatus === 'active') {
+      const res = await API.get('/members/status/active');
+      members = res.data.map(ms => ({
+        id: ms.memberId, fullName: ms.memberName, mobileNumber: ms.memberMobile,
+        currentStatus: ms.status, membershipExpiry: ms.expiryDate, planName: ms.planName
+      }));
+    } else if (currentStatus === 'expired') {
+      const res = await API.get('/members/status/expired');
+      members = res.data.map(ms => ({
+        id: ms.memberId, fullName: ms.memberName, mobileNumber: ms.memberMobile,
+        currentStatus: ms.status, membershipExpiry: ms.expiryDate, planName: ms.planName
+      }));
+    } else if (currentStatus === 'cancelled') {
+      const res = await API.get('/members/status/cancelled');
+      members = res.data.map(ms => ({
+        id: ms.memberId, fullName: ms.memberName, mobileNumber: ms.memberMobile,
+        currentStatus: ms.status, membershipExpiry: ms.expiryDate, planName: ms.planName
+      }));
+    } else if (currentStatus === 'expiring') {
+      const res = await API.get('/members/status/expiring-soon');
+      members = res.data.map(ms => ({
+        id: ms.memberId, fullName: ms.memberName, mobileNumber: ms.memberMobile,
+        currentStatus: ms.status, membershipExpiry: ms.expiryDate, planName: ms.planName
+      }));
+    } else {
+      const res = await API.get(endpoint);
+      members = res.data;
+      if (currentStatus === 'frozen') {
+        members = members.filter(m => m.currentStatus === 'Frozen');
+      }
+    }
+
+    allMembers = members;
+    renderMembersTable(members);
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="9"><div class="alert alert-error" style="margin:16px">${esc(e.message)}</div></td></tr>`;
+  }
+}
+
+function renderMembersTable(members) {
+  const tbody = document.getElementById('members-tbody');
+  if (!members.length) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state" style="padding:40px"><div class="empty-state-icon">👥</div><div class="empty-state-title">No members found</div></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = members.map((m, i) => `
+    <tr>
+      <td class="text-muted text-sm">${i+1}</td>
+      <td>
+        <a class="member-link" href="member-profile.html?id=${m.id}">${esc(m.fullName)}</a>
+      </td>
+      <td class="text-secondary">${esc(m.mobileNumber || '—')}</td>
+      <td class="text-secondary">${m.gender || '—'}</td>
+      <td class="text-secondary">${formatDate(m.joiningDate)}</td>
+      <td class="text-sm">${esc(m.planName || '—')}</td>
+      <td class="text-sm">${formatDate(m.membershipExpiry)}</td>
+      <td>${m.currentStatus ? statusBadge(m.currentStatus) : '<span class="text-muted">—</span>'}</td>
+      <td>
+        <div class="d-flex gap-8">
+          <a href="member-profile.html?id=${m.id}" class="btn-icon" title="View Profile">👁</a>
+          <button class="btn-icon" title="Delete" onclick="deleteMember(${m.id}, ${jsArg(m.fullName)})">🗑</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function deleteMember(id, name) {
+  showConfirm(`Are you sure you want to permanently delete ${name}? This cannot be undone.`, async () => {
+    try {
+      await API.delete('/members/' + id);
+      Toast.success(name + ' has been deleted.');
+      loadMembers();
+    } catch (e) {
+      Toast.error('Delete failed: ' + e.message);
+    }
+  }, 'Delete Member');
+}
+
+loadMembers();
+</script>
+</body>
+</html>
+

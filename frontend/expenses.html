@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Expenses — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Expenses</h2>
+          <p class="page-subtitle">Track and manage gym operating expenses</p>
+        </div>
+        <button class="btn btn-primary" onclick="openAddModal()">➕ Add Expense</button>
+      </div>
+
+      <!-- Summary cards -->
+      <div class="stats-grid mb-24">
+        <div class="stat-card"><div class="stat-label">Today's Expenses</div><div class="stat-value danger" id="exp-today">—</div></div>
+        <div class="stat-card"><div class="stat-label">Monthly Expenses</div><div class="stat-value danger" id="exp-month">—</div></div>
+        <div class="stat-card"><div class="stat-label">Yearly Expenses</div><div class="stat-value danger" id="exp-year">—</div></div>
+      </div>
+
+      <div class="card" style="padding:0">
+        <div class="d-flex align-center gap-12" style="padding:16px 20px;border-bottom:1px solid var(--border-primary)">
+          <span class="card-title">All Expenses</span>
+          <div class="ml-auto d-flex gap-8">
+            <select id="cat-filter" class="form-control" style="width:160px;padding:6px 10px">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Title</th>
+                <th>Category</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="expenses-tbody">
+              <tr><td colspan="7"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Expense Modal -->
+<div class="modal-overlay" id="expense-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 class="modal-title" id="exp-modal-title">Add Expense</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div id="exp-alert"></div>
+    <div class="form-group">
+      <label class="form-label">Title <span class="required">*</span></label>
+      <input type="text" id="exp-title" class="form-control" placeholder="e.g. Monthly Electricity Bill">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Category <span class="required">*</span></label>
+        <select id="exp-category" class="form-control">
+          <option value="">Select category</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Amount (₹) <span class="required">*</span></label>
+        <input type="number" id="exp-amount" class="form-control" min="0.01" step="0.01" placeholder="0.00">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Expense Date <span class="required">*</span></label>
+      <input type="date" id="exp-date" class="form-control">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <textarea id="exp-desc" class="form-control" rows="2" placeholder="Optional notes..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>Cancel</button>
+      <button class="btn btn-primary" id="exp-save-btn" onclick="saveExpense()">Save Expense</button>
+    </div>
+  </div>
+</div>
+
+<!-- Category Modal -->
+<div class="modal-overlay" id="cat-modal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <h3 class="modal-title">Add Category</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Category Name <span class="required">*</span></label>
+      <input type="text" id="new-cat-name" class="form-control" placeholder="e.g. Marketing">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>Cancel</button>
+      <button class="btn btn-primary" onclick="saveCategory()">Add Category</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Expenses', 'expenses.html');
+setupModalClose('expense-modal');
+setupModalClose('cat-modal');
+
+let allExpenses = [];
+let categories = [];
+let editingExpId = null;
+
+// Auto-open if ?action=add
+if (new URLSearchParams(window.location.search).get('action') === 'add') {
+  window.addEventListener('load', () => setTimeout(openAddModal, 500));
+}
+
+async function loadCategories() {
+  try {
+    const res = await API.get('/finance/expense-categories');
+    categories = res.data;
+    const catFilter = document.getElementById('cat-filter');
+    const expCat = document.getElementById('exp-category');
+    const opts = categories.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+    catFilter.innerHTML = '<option value="">All Categories</option>' + opts;
+    expCat.innerHTML = '<option value="">Select category</option>' + opts + '<option value="__new">+ Add New Category</option>';
+  } catch (e) {}
+}
+
+async function loadStats() {
+  try {
+    const res = await API.get('/finance/stats');
+    document.getElementById('exp-today').textContent = formatCurrency(res.data.todayExpenses);
+    document.getElementById('exp-month').textContent = formatCurrency(res.data.monthExpenses);
+    document.getElementById('exp-year').textContent  = formatCurrency(res.data.yearExpenses);
+  } catch(e) {}
+}
+
+async function loadExpenses() {
+  const tbody = document.getElementById('expenses-tbody');
+  try {
+    const res = await API.get('/finance/expenses');
+    allExpenses = res.data;
+    renderExpenses();
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7"><div class="alert alert-error" style="margin:16px">${esc(e.message)}</div></td></tr>`;
+  }
+}
+
+function renderExpenses() {
+  const tbody = document.getElementById('expenses-tbody');
+  const catF  = document.getElementById('cat-filter').value;
+  let data = allExpenses;
+  if (catF) data = data.filter(e => String(e.categoryId) === catF);
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="7"><div class="empty-state" style="padding:40px"><div class="empty-state-icon">📊</div><div class="empty-state-title">No expenses recorded</div></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map((e, i) => `
+    <tr>
+      <td class="text-muted text-sm">${i+1}</td>
+      <td class="font-semibold">${esc(e.title)}</td>
+      <td><span class="badge badge-gold">${esc(e.categoryName)}</span></td>
+      <td class="text-danger font-semibold">${formatCurrency(e.amount)}</td>
+      <td class="text-secondary">${formatDate(e.expenseDate)}</td>
+      <td class="text-muted text-sm">${esc(e.description || '—')}</td>
+      <td>
+        <div class="d-flex gap-8">
+          <button class="btn-icon" onclick="openEditModal(${JSON.stringify(e).replace(/"/g,'&quot;')})">✏</button>
+          <button class="btn-icon" onclick="deleteExpense(${e.id}, ${jsArg(e.title)})">🗑</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openAddModal() {
+  editingExpId = null;
+  document.getElementById('exp-modal-title').textContent = 'Add Expense';
+  document.getElementById('exp-title').value = '';
+  document.getElementById('exp-amount').value = '';
+  document.getElementById('exp-desc').value = '';
+  document.getElementById('exp-date').value = todayISO();
+  document.getElementById('exp-category').value = '';
+  clearAlert('exp-alert');
+  openModal('expense-modal');
+}
+
+function openEditModal(e) {
+  editingExpId = e.id;
+  document.getElementById('exp-modal-title').textContent = 'Edit Expense';
+  document.getElementById('exp-title').value    = e.title;
+  document.getElementById('exp-amount').value   = e.amount;
+  document.getElementById('exp-desc').value     = e.description || '';
+  document.getElementById('exp-date').value     = e.expenseDate;
+  document.getElementById('exp-category').value = e.categoryId || '';
+  clearAlert('exp-alert');
+  openModal('expense-modal');
+}
+
+document.getElementById('exp-category').addEventListener('change', (e) => {
+  if (e.target.value === '__new') {
+    closeModal('expense-modal');
+    openModal('cat-modal');
+    document.getElementById('new-cat-name').value = '';
+  }
+});
+
+async function saveCategory() {
+  const name = document.getElementById('new-cat-name').value.trim();
+  if (!name) { Toast.error('Category name is required.'); return; }
+  try {
+    await API.post('/finance/expense-categories', { name });
+    closeModal('cat-modal');
+    Toast.success('Category added.');
+    await loadCategories();
+    openModal('expense-modal');
+  } catch (e) {
+    Toast.error(e.message);
+  }
+}
+
+async function saveExpense() {
+  const title  = document.getElementById('exp-title').value.trim();
+  const catId  = document.getElementById('exp-category').value;
+  const amount = document.getElementById('exp-amount').value;
+  const date   = document.getElementById('exp-date').value;
+  if (!title || !catId || !amount || !date || catId === '__new') {
+    showAlert('exp-alert', 'Title, category, amount and date are required.'); return;
+  }
+  const payload = { title, categoryId: +catId, amount: +amount, expenseDate: date,
+    description: document.getElementById('exp-desc').value };
+  try {
+    if (editingExpId) await API.put('/finance/expenses/' + editingExpId, payload);
+    else await API.post('/finance/expenses', payload);
+    closeModal('expense-modal');
+    Toast.success('Expense saved.');
+    loadExpenses(); loadStats();
+  } catch (e) {
+    showAlert('exp-alert', e.message);
+  }
+}
+
+async function deleteExpense(id, title) {
+  showConfirm(`Delete expense "${title}"?`, async () => {
+    try {
+      await API.delete('/finance/expenses/' + id);
+      Toast.success('Expense deleted.');
+      loadExpenses(); loadStats();
+    } catch (e) {
+      Toast.error(e.message);
+    }
+  }, 'Delete Expense');
+}
+
+document.getElementById('cat-filter').addEventListener('change', renderExpenses);
+
+loadCategories(); loadStats(); loadExpenses();
+</script>
+</body>
+</html>
+

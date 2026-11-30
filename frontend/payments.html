@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payments — ARX Gym Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main-content">
+    <header class="topbar" id="topbar"></header>
+    <main class="page-content">
+      <div class="page-header">
+        <div>
+          <h2 class="page-title">Payment Records</h2>
+          <p class="page-subtitle">Complete payment history for all members</p>
+        </div>
+      </div>
+
+      <!-- Stat cards -->
+      <div class="stats-grid mb-24">
+        <div class="stat-card"><div class="stat-label">Today's Revenue</div><div class="stat-value gold" id="p-today">—</div></div>
+        <div class="stat-card"><div class="stat-label">Monthly Revenue</div><div class="stat-value gold" id="p-month">—</div></div>
+        <div class="stat-card"><div class="stat-label">Yearly Revenue</div><div class="stat-value gold" id="p-year">—</div></div>
+      </div>
+
+      <div class="card" style="padding:0">
+        <div class="d-flex align-center gap-12" style="padding:16px 20px;border-bottom:1px solid var(--border-primary)">
+          <span class="card-title">All Payments</span>
+          <div class="ml-auto d-flex gap-8">
+            <select id="method-filter" class="form-control" style="width:120px;padding:6px 10px">
+              <option value="">All Methods</option>
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+            </select>
+            <select id="type-filter" class="form-control" style="width:150px;padding:6px 10px">
+              <option value="">All Types</option>
+              <option value="New Membership">New</option>
+              <option value="Renewal">Renewal</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Member</th>
+                <th>Plan</th>
+                <th>Amount</th>
+                <th>Date</th>
+                <th>Method</th>
+                <th>Type</th>
+                <th>Notes</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="payments-tbody">
+              <tr><td colspan="9"><div class="empty-state"><div class="spinner"></div></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Edit Payment Modal -->
+<div class="modal-overlay" id="edit-pay-modal">
+  <div class="modal" style="max-width:440px">
+    <div class="modal-header">
+      <h3 class="modal-title">Edit Payment</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div id="edit-pay-alert"></div>
+    <div class="alert alert-warning mb-16" style="font-size:0.8rem">Only correct genuine mistakes. All edits are logged.</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Amount (₹) <span class="required">*</span></label>
+        <input type="number" id="ep-amount" class="form-control" min="0.01" step="0.01">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payment Date <span class="required">*</span></label>
+        <input type="date" id="ep-date" class="form-control">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Payment Method <span class="required">*</span></label>
+      <select id="ep-method" class="form-control">
+        <option value="Cash">Cash</option>
+        <option value="UPI">UPI</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes</label>
+      <textarea id="ep-notes" class="form-control" rows="2" placeholder="Reason for correction..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>Cancel</button>
+      <button class="btn btn-primary" onclick="savePaymentEdit()">Save Correction</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+initPage('Payments', 'payments.html');
+setupModalClose('edit-pay-modal');
+
+let allPayments = [];
+let editingPayId = null;
+
+async function loadStats() {
+  try {
+    const res = await API.get('/finance/stats');
+    document.getElementById('p-today').textContent = formatCurrency(res.data.todayRevenue);
+    document.getElementById('p-month').textContent = formatCurrency(res.data.monthRevenue);
+    document.getElementById('p-year').textContent  = formatCurrency(res.data.yearRevenue);
+  } catch(e) {}
+}
+
+async function loadPayments() {
+  const tbody = document.getElementById('payments-tbody');
+  try {
+    const res = await API.get('/finance/payments');
+    allPayments = res.data;
+    renderPayments();
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="9"><div class="alert alert-error" style="margin:16px">${esc(e.message)}</div></td></tr>`;
+  }
+}
+
+function renderPayments() {
+  const tbody = document.getElementById('payments-tbody');
+  const methodF = document.getElementById('method-filter').value;
+  const typeF   = document.getElementById('type-filter').value;
+
+  let data = allPayments;
+  if (methodF) data = data.filter(p => p.paymentMethod === methodF);
+  if (typeF)   data = data.filter(p => p.paymentType === typeF);
+
+  if (!data.length) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state" style="padding:40px"><div class="empty-state-icon">💳</div><div class="empty-state-title">No payments found</div></div></td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map((p, i) => `
+    <tr>
+      <td class="text-muted text-sm">${i+1}</td>
+      <td><a class="member-link" href="member-profile.html?id=${p.memberId}">${esc(p.memberName)}</a></td>
+      <td class="text-sm">${esc(p.planName)}</td>
+      <td class="font-semibold text-gold">${formatCurrency(p.amount)}</td>
+      <td class="text-secondary">${formatDate(p.paymentDate)}</td>
+      <td><span class="badge ${p.paymentMethod==='Cash'?'badge-active':'badge-gold'}">${p.paymentMethod}</span></td>
+      <td><span class="badge badge-gold text-xs">${p.paymentType}</span></td>
+      <td class="text-muted text-sm">${esc(p.notes || '—')}</td>
+      <td>
+        <button class="btn-icon" onclick="openEditPayment(${JSON.stringify(p).replace(/"/g,'&quot;')})" title="Edit">✏</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function openEditPayment(p) {
+  editingPayId = p.id;
+  document.getElementById('ep-amount').value = p.amount;
+  document.getElementById('ep-date').value   = p.paymentDate;
+  document.getElementById('ep-method').value = p.paymentMethod;
+  document.getElementById('ep-notes').value  = p.notes || '';
+  clearAlert('edit-pay-alert');
+  openModal('edit-pay-modal');
+}
+
+async function savePaymentEdit() {
+  const amount = +document.getElementById('ep-amount').value;
+  const date   = document.getElementById('ep-date').value;
+  const method = document.getElementById('ep-method').value;
+  if (!amount || !date || !method) { showAlert('edit-pay-alert', 'All required fields must be filled.'); return; }
+  try {
+    await API.put('/finance/payments/' + editingPayId, {
+      amount, paymentDate: date, paymentMethod: method,
+      notes: document.getElementById('ep-notes').value
+    });
+    closeModal('edit-pay-modal');
+    Toast.success('Payment record updated.');
+    loadPayments();
+  } catch (e) {
+    showAlert('edit-pay-alert', e.message);
+  }
+}
+
+document.getElementById('method-filter').addEventListener('change', renderPayments);
+document.getElementById('type-filter').addEventListener('change', renderPayments);
+
+loadStats();
+loadPayments();
+</script>
+</body>
+</html>
+
